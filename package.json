@@ -1,0 +1,7 @@
+{
+  "name": "atlas-demo",
+  "version": "1.0.0",
+  "description": "Small demo project for ATLAS pull requests",
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}
