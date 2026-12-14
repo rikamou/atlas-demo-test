@@ -1,0 +1,105 @@
+openapi: 3.0.3
+info:
+  title: atlas-demo SMS API
+  version: 1.0.0
+paths:
+  /messages:
+    post:
+      summary: Send an SMS
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendRequest'
+      responses:
+        '202':
+          description: Accepted for delivery
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Accepted'
+        '413':
+          description: The message needs more than 3 SMS segments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TooManySegments'
+        '422':
+          description: Invalid recipient or text
+  /messages/{id}:
+    get:
+      summary: The status of one message
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The message status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '404':
+          description: Unknown message
+  /health:
+    get:
+      summary: Liveness
+      responses:
+        '200':
+          description: OK
+components:
+  schemas:
+    SendRequest:
+      type: object
+      required: [to, text]
+      properties:
+        to:
+          type: string
+        text:
+          type: string
+        from:
+          type: string
+    Accepted:
+      type: object
+      required: [id, status, segments, encoding, parts]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        segments:
+          type: integer
+        encoding:
+          type: string
+        parts:
+          type: array
+          description: The length in characters of each SMS part
+          items:
+            type: integer
+    TooManySegments:
+      type: object
+      required: [error, segments, max]
+      properties:
+        error:
+          type: string
+          enum: [too_many_segments]
+        segments:
+          type: integer
+        max:
+          type: integer
+    Message:
+      type: object
+      required: [id, to, status, segments]
+      properties:
+        id:
+          type: string
+        to:
+          type: string
+        status:
+          type: string
+        segments:
+          type: integer
