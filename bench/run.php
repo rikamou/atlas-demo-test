@@ -77,3 +77,21 @@ foreach ($sendInputs as $label => $text) {
     });
 }
 @unlink($storeFile);
+
+// SmsService::deliveryReport (validation, newest-report selection, store, log)
+// on a message that already has a few reports. The store is reset before each
+// report so every operation does the same work.
+if (method_exists(SmsService::class, 'deliveryReport')) {
+    $seed = $sms->send('+47 912 34 567', $inputs['short_gsm7']);
+    $seed['reports'] = [
+        ['messageId' => $seed['id'], 'status' => 'expired', 'reportedAt' => '2026-12-15T09:00:00Z'],
+        ['messageId' => $seed['id'], 'status' => 'failed', 'reportedAt' => '2026-12-15T09:30:00+01:00'],
+        ['messageId' => $seed['id'], 'status' => 'delivered', 'reportedAt' => '2026-12-15T09:45:00.123Z'],
+    ];
+    $seedJson = json_encode([$seed['id'] => $seed]);
+    bench('SmsService_deliveryReport', static function () use ($sms, $storeFile, $seedJson, $seed) {
+        file_put_contents($storeFile, $seedJson);
+        $sms->deliveryReport($seed['id'], 'delivered', '2026-12-15T10:00:00Z');
+    });
+    @unlink($storeFile);
+}

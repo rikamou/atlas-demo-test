@@ -42,13 +42,35 @@ if ($method === 'POST' && $path === '/messages') {
     return;
 }
 
+if ($method === 'POST' && $path === '/delivery-reports') {
+    $in = json_decode((string) file_get_contents('php://input'), true);
+    if (!is_array($in)) {
+        respond(400, ['error' => 'the body must be JSON']);
+        return;
+    }
+    // Only messageId, status and reportedAt are read; other fields (such as to or text) are ignored.
+    $field = static fn (string $name): string => is_int($in[$name] ?? null) || is_string($in[$name] ?? null) ? (string) $in[$name] : '';
+    try {
+        $msg = $sms->deliveryReport($field('messageId'), $field('status'), $field('reportedAt'));
+    } catch (InvalidMessage $e) {
+        respond(422, ['error' => $e->getMessage()]);
+        return;
+    }
+    if ($msg === null) {
+        respond(404, ['error' => 'message not found']);
+        return;
+    }
+    respond(202, ['id' => $msg['id'], 'status' => $msg['status']]);
+    return;
+}
+
 if ($method === 'GET' && preg_match('#^/messages/([0-9]+)$#', $path, $m)) {
     $msg = $sms->status($m[1]);
     if ($msg === null) {
         respond(404, ['error' => 'message not found']);
         return;
     }
-    respond(200, ['id' => $msg['id'], 'to' => $msg['to'], 'status' => $msg['status'], 'segments' => $msg['segments']]);
+    respond(200, ['id' => $msg['id'], 'to' => $msg['to'], 'status' => $msg['status'], 'segments' => $msg['segments'], 'reports' => $msg['reports'] ?? []]);
     return;
 }
 

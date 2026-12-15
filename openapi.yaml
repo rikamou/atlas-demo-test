@@ -45,6 +45,40 @@ paths:
                 $ref: '#/components/schemas/Message'
         '404':
           description: Unknown message
+  /delivery-reports:
+    post:
+      summary: Receive a carrier delivery report
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliveryReport'
+      responses:
+        '202':
+          description: Report accepted; returns the message's current status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportAccepted'
+        '400':
+          description: The body is not JSON
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Unknown message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: A field is missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /health:
     get:
       summary: Liveness
@@ -101,5 +135,50 @@ components:
           type: string
         status:
           type: string
+          enum: [accepted, delivered, failed, expired]
         segments:
           type: integer
+        reports:
+          type: array
+          description: Stored delivery reports; empty for messages without reports
+          items:
+            $ref: '#/components/schemas/StoredReport'
+    StoredReport:
+      type: object
+      required: [messageId, status, reportedAt]
+      properties:
+        messageId:
+          type: string
+        status:
+          type: string
+          enum: [delivered, failed, expired]
+        reportedAt:
+          type: string
+          format: date-time
+    DeliveryReport:
+      type: object
+      required: [messageId, status, reportedAt]
+      properties:
+        messageId:
+          type: string
+        status:
+          type: string
+          enum: [delivered, failed, expired]
+        reportedAt:
+          type: string
+          format: date-time
+    ReportAccepted:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [accepted, delivered, failed, expired]
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
