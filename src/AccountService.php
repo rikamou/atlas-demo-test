@@ -6,7 +6,8 @@ namespace AtlasDemo;
 
 /**
  * The sign-up request is invalid; $error is the machine-readable code
- * (invalid_email, password_too_short or password_breached).
+ * (invalid_email, password_too_short, password_too_long,
+ * password_invalid_characters or password_breached).
  */
 final class InvalidAccount extends \RuntimeException
 {
@@ -34,6 +35,9 @@ final class AccountService
 {
     public const MIN_PASSWORD_LENGTH = 14;
 
+    /** bcrypt (PASSWORD_DEFAULT) uses only the first 72 bytes, so longer passwords are refused. */
+    public const MAX_PASSWORD_BYTES = 72;
+
     public function __construct(private AccountStore $store, private BreachedPasswords $breached)
     {
     }
@@ -55,6 +59,13 @@ final class AccountService
         }
         if (mb_strlen($password) < self::MIN_PASSWORD_LENGTH) {
             throw new InvalidAccount('password_too_short');
+        }
+        if (strlen($password) > self::MAX_PASSWORD_BYTES) {
+            throw new InvalidAccount('password_too_long');
+        }
+        // NUL, C0 controls, DEL and UTF-8-encoded C1 controls; byte-level so bad UTF-8 can't make it fail.
+        if (preg_match('/[\x00-\x1F\x7F]|\xC2[\x80-\x9F]/', $password) === 1) {
+            throw new InvalidAccount('password_invalid_characters');
         }
         if ($this->breached->contains($password)) {
             throw new InvalidAccount('password_breached');

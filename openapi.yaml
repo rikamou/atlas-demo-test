@@ -78,7 +78,7 @@ paths:
         '422':
           description: >-
             The request is invalid; error is invalid_email, password_too_short,
-            password_breached, or "email is required" / "password is required"
+            password_too_long, password_invalid_characters, password_breached, or "email is required" / "password is required"
             when a field is missing
           content:
             application/json:
@@ -161,7 +161,10 @@ components:
         password:
           type: string
           minLength: 14
-          description: At least 14 characters and not on the bundled breached-password list
+          maxLength: 72
+          description: >-
+            At least 14 characters, at most 72 bytes in UTF-8, no control
+            characters, and not on the bundled breached-password list
     Account:
       type: object
       required: [id, email]
