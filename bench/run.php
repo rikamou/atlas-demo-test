@@ -85,3 +85,31 @@ if (is_file(__DIR__ . '/../src/BreachedPasswords.php') && is_file($breachedFile)
     require_once __DIR__ . '/../src/BreachedPasswords.php';
     bench('BreachedPasswords_contains_fresh_load', static fn () => (new AtlasDemo\BreachedPasswords($breachedFile))->contains('violet-harbour-71-tram'));
 }
+
+// AccountService::signUp rejecting an over-long password and one with a
+// control character: the validation that runs before the breached-password
+// lookup and bcrypt. Passwords are synthetic, never real secrets.
+if (is_file(__DIR__ . '/../src/AccountService.php') && is_file($breachedFile)) {
+    require_once __DIR__ . '/../src/AccountStore.php';
+    require_once __DIR__ . '/../src/AccountService.php';
+    $accountStoreFile = sys_get_temp_dir() . '/atlas-demo-bench-accounts-' . getmypid() . '.json';
+    $accounts = new AtlasDemo\AccountService(
+        new AtlasDemo\AccountStore($accountStoreFile),
+        new AtlasDemo\BreachedPasswords($breachedFile),
+    );
+    $rejectInputs = [
+        'too_long' => str_repeat('violet-harbour-71-tram ', 12),
+        'control_char' => "violet-harbour\x0071-tram",
+    ];
+    foreach ($rejectInputs as $label => $password) {
+        bench("AccountService_signUp_reject_$label", static function () use ($accounts, $password) {
+            try {
+                $accounts->signUp('bench@example.com', $password);
+            } catch (AtlasDemo\InvalidAccount) {
+            }
+        });
+    }
+    foreach (glob($accountStoreFile . '*') ?: [] as $f) {
+        @unlink($f);
+    }
+}

@@ -109,6 +109,54 @@ return [
         accountHttpNoLeak($out, $err, $password, 'a@example.com');
         same(0, accountHttpCount($file, 'a@example.com'), 'no account');
     },
+    'POST /accounts accepts a password of exactly 72 UTF-8 bytes' => function () {
+        $file = accountHttpStoreFile();
+        $password = testPassword(60) . 'ääääää';
+        same(72, strlen($password), 'byte length');
+        [$status, $out, $err] = accountHttpPost($file, json_encode(['email' => 'a@example.com', 'password' => $password]));
+        same(201, $status, 'status');
+        same(['id' => '1', 'email' => 'a@example.com'], $out, 'body');
+        accountHttpNoLeak($out, $err, $password, 'a@example.com', true);
+        same(1, accountHttpCount($file, 'a@example.com'), 'account stored');
+        foreach ([testPassword(70) . 'é', testPassword(72)] as $i => $password) {
+            same(72, strlen($password), 'byte length');
+            $email = "b$i@example.com";
+            [$status, $out, $err] = accountHttpPost($file, json_encode(['email' => $email, 'password' => $password]));
+            same(201, $status, "status for $email");
+            accountHttpNoLeak($out, $err, $password, $email, true);
+            same(1, accountHttpCount($file, $email), "account stored for $email");
+        }
+    },
+    'POST /accounts with a password over 72 bytes gives 422 password_too_long' => function () {
+        $file = accountHttpStoreFile();
+        foreach ([testPassword(73), testPassword(71) . 'ä', testPassword(71) . 'é'] as $password) {
+            [$status, $out, $err] = accountHttpPost($file, json_encode(['email' => 'a@example.com', 'password' => $password]));
+            same(422, $status, 'status');
+            same(['error' => 'password_too_long'], $out, 'body');
+            accountHttpNoLeak($out, $err, $password, 'a@example.com');
+        }
+        same(0, accountHttpCount($file, 'a@example.com'), 'no account');
+    },
+    'POST /accounts with a NUL or control character gives 422 password_invalid_characters' => function () {
+        $file = accountHttpStoreFile();
+        foreach (['\u0000', '\u0007', '\u007f', '\u0085'] as $escape) {
+            $password = testPassword(16);
+            $raw = '{"email":"a@example.com","password":"' . $password . $escape . $password . '"}';
+            [$status, $out, $err] = accountHttpPost($file, $raw);
+            same(422, $status, "status for $escape");
+            same(['error' => 'password_invalid_characters'], $out, "body for $escape");
+            accountHttpNoLeak($out, $err, $password, 'a@example.com');
+        }
+        foreach (["\0", "\t", "\u{0085}"] as $control) {
+            $password = testPassword(16) . $control . testPassword(16);
+            [$status, $out, $err] = accountHttpPost($file, json_encode(['email' => 'a@example.com', 'password' => $password]));
+            same(422, $status, 'status for a json_encode body');
+            same(['error' => 'password_invalid_characters'], $out, 'body for a json_encode body');
+            accountHttpNoLeak($out, $err, $password, 'a@example.com');
+            check(!str_contains($err, 'ValueError') && !str_contains($err, 'Fatal'), 'no error raised');
+        }
+        same(0, accountHttpCount($file, 'a@example.com'), 'no account');
+    },
     'POST /accounts with a breached password gives 422 password_breached' => function () {
         $file = accountHttpStoreFile();
         [$status, $out, $err] = accountHttpPost($file, json_encode(['email' => 'a@example.com', 'password' => 'password1234567']));

@@ -82,6 +82,34 @@ return [
         [$service] = accountService();
         expectInvalidAccount('password_too_short', fn () => $service->signUp('a@example.com', 'ääääääääääääa'));
     },
+    'sign-up accepts a password of exactly 72 UTF-8 bytes' => function () {
+        [$service, $store] = accountService();
+        $password = testPassword(60) . 'ääääää'; // 60 + 6 * 2 = 72 bytes
+        same(72, strlen($password), 'byte length');
+        same('1', $service->signUp('a@example.com', $password)['id'], 'id');
+        check(password_verify($password, $store->find('a@example.com')['password_hash'] ?? ''), 'stored hash verifies');
+        foreach ([testPassword(70) . 'é', testPassword(72)] as $i => $password) {
+            same(72, strlen($password), 'byte length');
+            $email = "b$i@example.com";
+            check($service->signUp($email, $password)['id'] !== '', 'id');
+            check(password_verify($password, $store->find($email)['password_hash'] ?? ''), 'stored hash verifies');
+        }
+    },
+    'sign-up rejects a password of 73 or more UTF-8 bytes and stores nothing' => function () {
+        [$service, $store] = accountService();
+        foreach ([testPassword(73), testPassword(71) . 'ä', testPassword(71) . 'é', testPassword(1000)] as $password) {
+            expectInvalidAccount('password_too_long', fn () => $service->signUp('a@example.com', $password));
+        }
+        same(null, $store->find('a@example.com'), 'stored');
+    },
+    'sign-up rejects control characters and stores nothing' => function () {
+        [$service, $store] = accountService();
+        foreach (["\0", "\t", "\n", "\x1F", "\x7F", "\u{0080}", "\u{0085}", "\u{009F}"] as $control) {
+            $password = testPassword(10) . $control . testPassword(10);
+            expectInvalidAccount('password_invalid_characters', fn () => $service->signUp('a@example.com', $password));
+        }
+        same(null, $store->find('a@example.com'), 'stored');
+    },
     'sign-up rejects a breached password and stores nothing' => function () {
         [$service, $store] = accountService();
         expectInvalidAccount('password_breached', fn () => $service->signUp('a@example.com', 'password1234567'));
