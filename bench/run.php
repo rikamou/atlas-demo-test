@@ -77,3 +77,11 @@ foreach ($sendInputs as $label => $text) {
     });
 }
 @unlink($storeFile);
+
+// BreachedPasswords::contains on a fresh instance, as each PHP request does:
+// loading the bundled list plus one lookup.
+$breachedFile = __DIR__ . '/../data/breached-passwords.txt';
+if (is_file(__DIR__ . '/../src/BreachedPasswords.php') && is_file($breachedFile)) {
+    require_once __DIR__ . '/../src/BreachedPasswords.php';
+    bench('BreachedPasswords_contains_fresh_load', static fn () => (new AtlasDemo\BreachedPasswords($breachedFile))->contains('violet-harbour-71-tram'));
+}

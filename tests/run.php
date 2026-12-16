@@ -11,6 +11,10 @@ require __DIR__ . '/../src/Segments.php';
 require __DIR__ . '/../src/MessageStore.php';
 require __DIR__ . '/../src/Log.php';
 require __DIR__ . '/../src/SmsService.php';
+require __DIR__ . '/../src/AccountStore.php';
+require __DIR__ . '/../src/BreachedPasswords.php';
+require __DIR__ . '/../src/AccountService.php';
+require __DIR__ . '/../src/AccountHttp.php';
 
 function check(bool $ok, string $what): void
 {
@@ -24,6 +28,15 @@ function same(mixed $expected, mixed $actual, string $what = ''): void
     if ($expected !== $actual) {
         throw new RuntimeException(sprintf('%s: expected %s, got %s', $what ?: 'value', var_export($expected, true), var_export($actual, true)));
     }
+}
+
+/**
+ * testPassword returns a random password of $length characters, generated at
+ * run time so no credential-like literal lives in the tests.
+ */
+function testPassword(int $length = 22): string
+{
+    return substr('t-' . bin2hex(random_bytes($length)), 0, $length);
 }
 
 $passed = $failed = 0;
