@@ -7,7 +7,15 @@ require __DIR__ . '/../src/Segments.php';
 require __DIR__ . '/../src/MessageStore.php';
 require __DIR__ . '/../src/Log.php';
 require __DIR__ . '/../src/SmsService.php';
+require __DIR__ . '/../src/AccountStore.php';
+require __DIR__ . '/../src/BreachedPasswords.php';
+require __DIR__ . '/../src/AccountService.php';
+require __DIR__ . '/../src/AccountHttp.php';
 
+use AtlasDemo\AccountHttp;
+use AtlasDemo\AccountService;
+use AtlasDemo\AccountStore;
+use AtlasDemo\BreachedPasswords;
 use AtlasDemo\InvalidMessage;
 use AtlasDemo\MessageStore;
 use AtlasDemo\SmsService;
@@ -22,6 +30,10 @@ function respond(int $status, array $body): void
 
 $store = new MessageStore(getenv('SMS_STORE') ?: sys_get_temp_dir() . '/atlas-demo-messages.json');
 $sms = new SmsService($store);
+$accounts = new AccountService(
+    new AccountStore(getenv('ACCOUNT_STORE') ?: sys_get_temp_dir() . '/atlas-demo-accounts.json'),
+    new BreachedPasswords(__DIR__ . '/../data/breached-passwords.txt'),
+);
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
@@ -54,6 +66,12 @@ if ($method === 'GET' && preg_match('#^/messages/([0-9]+)$#', $path, $m)) {
 
 if ($method === 'GET' && $path === '/health') {
     respond(200, ['status' => 'ok']);
+    return;
+}
+
+if ($method === 'POST' && $path === '/accounts') {
+    [$status, $body] = AccountHttp::signUp($accounts, (string) file_get_contents('php://input'));
+    respond($status, $body);
     return;
 }
 

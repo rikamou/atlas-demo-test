@@ -45,6 +45,54 @@ paths:
                 $ref: '#/components/schemas/Message'
         '404':
           description: Unknown message
+  /accounts:
+    post:
+      summary: Create an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUpRequest'
+      responses:
+        '201':
+          description: The account was created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          description: The body is not JSON (error is "the body must be JSON")
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+        '409':
+          description: >-
+            An account already exists for this email (error is email_taken);
+            emails are trimmed and compared ignoring letter case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+        '422':
+          description: >-
+            The request is invalid; error is invalid_email, password_too_short,
+            password_breached, or "email is required" / "password is required"
+            when a field is missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+        '503':
+          description: >-
+            Sign-up is unavailable, for example because the breached-password
+            list can't be loaded (error is signup_unavailable); no account is
+            created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
   /health:
     get:
       summary: Liveness
@@ -103,3 +151,29 @@ components:
           type: string
         segments:
           type: integer
+    SignUpRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 14
+          description: At least 14 characters and not on the bundled breached-password list
+    Account:
+      type: object
+      required: [id, email]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          description: The normalised (trimmed, lower-case) email address
+    AccountError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
